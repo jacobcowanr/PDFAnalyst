@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-07
+
+### Added
+- **AI Assistant** (optional, off by default): a side panel that answers questions about the open PDF with page references, summarizes it, lists key points, and translates it into 16 languages.
+- The assistant can propose changes: filling form fields, ticking checkboxes, highlighting text, adding notes and marking redactions. Every change is listed for review and only applied after you approve it.
+- **Settings** (⌘,): choose OpenRouter (Hermes 4 and more), OpenAI, Anthropic, Nous Portal or Hermes Agent, Ollama, or any OpenAI-compatible service. Load the model list and test the connection. API keys are stored in the macOS Keychain.
+- Automated checks for request building, reply parsing, proposals, approval and Keychain storage.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
@@ -27,5 +35,6 @@ First public release.
 - Conversions: images, Word, spreadsheet and other files to PDF. PDF to Word, Excel, image and PowerPoint. LibreOffice is optional and only used for some formats.
 - Automated round-trip and tools checks.
 
+[1.2.0]: https://github.com/jacobcowanr/PDFAnalyst/releases/tag/v1.2.0
 [1.1.0]: https://github.com/jacobcowanr/PDFAnalyst/releases/tag/v1.1.0
 [1.0.0]: https://github.com/jacobcowanr/PDFAnalyst/releases/tag/v1.0.0

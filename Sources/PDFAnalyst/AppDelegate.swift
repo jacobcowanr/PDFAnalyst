@@ -114,6 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     let menu = NSMenu(title: "PDF Analyst")
     menu.addItem(item(title: "About PDF Analyst", keyEquivalent: "", action: #selector(showAbout)))
     menu.addItem(.separator())
+    menu.addItem(item(title: "Settings…", keyEquivalent: ",", modifiers: [.command], action: #selector(showSettings)))
+    menu.addItem(.separator())
     let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
     let servicesMenu = NSMenu(title: "Services")
     services.submenu = servicesMenu
@@ -181,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     menu.addItem(item(title: "Sidebar: Search", keyEquivalent: "f", modifiers: [.command, .option, .control], action: #selector(showSearch)))
     menu.addItem(.separator())
     menu.addItem(item(title: "Show Markup Toolbar", keyEquivalent: "a", modifiers: [.command, .shift], action: #selector(toggleAnnotationToolbar)))
+    menu.addItem(item(title: "Show AI Assistant", keyEquivalent: "i", modifiers: [.command, .option], action: #selector(toggleAssistant)))
     let mi = NSMenuItem(title: "View", action: nil, keyEquivalent: "")
     mi.submenu = menu
     return mi
@@ -197,7 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
       header.isEnabled = false
       menu.addItem(header)
       for tool in ready {
-        let mi = item(title: tool.title + ([.annotate, .sign, .comment, .draw, .edit, .measure, .redline, .createForm].contains(tool) ? "" : "…"),
+        let mi = item(title: tool.title + ([.annotate, .sign, .comment, .draw, .edit, .measure, .redline, .createForm, .assistant].contains(tool) ? "" : "…"),
                       keyEquivalent: "", modifiers: [], action: #selector(runToolMenu(_:)))
         mi.tag = ToolKind.allCases.firstIndex(of: tool) ?? 0
         mi.image = NSImage(systemSymbolName: tool.symbol, accessibilityDescription: nil)
@@ -244,6 +247,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
   @objc private func newFile() { presentOpenPanel() }
   @objc func openFile() { presentOpenPanel() }
   @objc private func saveFile() { window?.activeTab?.save() }
+  @objc private func toggleAssistant() { window?.activeTab?.toggleAssistant() }
+  @objc private func showSettings() { AISettingsWindowController.show() }
   @objc private func saveFileAs() { window?.activeTab?.saveAs() }
   @objc private func quit() { NSApplication.shared.terminate(nil) }
   @objc private func zoomIn() { window?.activeTab?.zoomIn() }
@@ -276,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
   private static let documentActions: Set<Selector> = [
     #selector(saveFile), #selector(saveFileAs), #selector(zoomIn), #selector(zoomOut),
     #selector(actualSize), #selector(fitPage), #selector(fitWidth), #selector(rotateLeft),
-    #selector(rotateRight), #selector(toggleAnnotationToolbar),
+    #selector(rotateRight), #selector(toggleAnnotationToolbar), #selector(toggleAssistant),
   ]
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -284,6 +289,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     let hasDoc = window?.activeTab != nil
     if action == #selector(toggleAnnotationToolbar) {
       menuItem.title = (window?.activeTab?.isAnnotationBarVisible ?? false) ? "Hide Markup Toolbar" : "Show Markup Toolbar"
+    }
+    if action == #selector(toggleAssistant) {
+      menuItem.title = (window?.activeTab?.isAssistantVisible ?? false) ? "Hide AI Assistant" : "Show AI Assistant"
     }
     if Self.documentActions.contains(action) { return hasDoc }
     if action == #selector(nextTab) || action == #selector(previousTab) { return (window?.tabCount ?? 0) >= 1 }

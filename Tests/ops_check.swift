@@ -305,5 +305,53 @@ let filled = PDFOps.formFields(in: PDFDocument(url: filledURL)!)
 check(filled.first { $0.fieldName == "Full name" }?.widgetStringValue == "Sam Lee", "create form: typed value saved")
 check(filled.first { $0.fieldName == "Weekends" }?.buttonWidgetState == .onState, "create form: ticked checkbox saved")
 
+// AI assistant: off by default, request building, reply parsing, proposals and Keychain
+check(AISettings.isEnabled == false, "ai: off by default")
+let aiDoc = PDFDocument(url: ffURL)!
+let oaConfig = AIConfig(provider: .openRouter, baseURL: AIProvider.openRouter.defaultBaseURL, model: "nousresearch/hermes-4-405b", apiKey: "sk-test")
+let convo = [AIMessage(role: .user, text: "Fill my name"),
+             AIMessage(role: .assistant, text: "", toolCalls: [AIToolCall(id: "c1", name: "fill_field", arguments: ["field": "Full name", "value": "Sam"])]),
+             AIMessage(role: .user, text: "", toolResults: [("c1", "Filled Full name.")])]
+let oaReq = try! AIClient.request(oaConfig, system: "sys", messages: convo, tools: AIAssistant.tools)
+let oaBody = try! JSONSerialization.jsonObject(with: oaReq.httpBody!) as! [String: Any]
+let oaMsgs = oaBody["messages"] as! [[String: Any]]
+check(oaReq.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions", "ai: OpenAI-compatible endpoint")
+check(oaReq.value(forHTTPHeaderField: "Authorization") == "Bearer sk-test", "ai: bearer key header")
+check(oaMsgs.map { $0["role"] as! String } == ["system", "user", "assistant", "tool"], "ai: OpenAI message roles incl. tool result")
+check((oaBody["tools"] as! [[String: Any]]).count == AIAssistant.tools.count, "ai: tools sent")
+let anConfig = AIConfig(provider: .anthropic, baseURL: AIProvider.anthropic.defaultBaseURL, model: "claude-sonnet-5-5", apiKey: "sk-ant-test")
+let anReq = try! AIClient.request(anConfig, system: "sys", messages: convo, tools: AIAssistant.tools)
+let anBody = try! JSONSerialization.jsonObject(with: anReq.httpBody!) as! [String: Any]
+check(anReq.url?.absoluteString == "https://api.anthropic.com/v1/messages", "ai: Anthropic endpoint")
+check(anReq.value(forHTTPHeaderField: "x-api-key") == "sk-ant-test" && anReq.value(forHTTPHeaderField: "anthropic-version") != nil, "ai: Anthropic headers")
+check(anBody["system"] as? String == "sys" && (anBody["messages"] as! [[String: Any]]).count == 3, "ai: Anthropic system and messages")
+let anLast = ((anBody["messages"] as! [[String: Any]])[2]["content"] as! [[String: Any]])[0]
+check(anLast["type"] as? String == "tool_result" && anLast["tool_use_id"] as? String == "c1", "ai: Anthropic tool result block")
+check((try? AIClient.request(AIConfig(provider: .custom, baseURL: "http://example.com/v1", model: "m", apiKey: "k"), system: "", messages: [], tools: [])) == nil, "ai: plain http refused for remote servers")
+check((try? AIClient.request(AIConfig(provider: .ollama, baseURL: "http://localhost:11434/v1", model: "m", apiKey: nil), system: "", messages: [], tools: [])) != nil, "ai: http allowed for this Mac")
+check((try? AIClient.request(AIConfig(provider: .openAI, baseURL: AIProvider.openAI.defaultBaseURL, model: "m", apiKey: nil), system: "", messages: [], tools: [])) == nil, "ai: missing key reported")
+let oaReply = try! AIClient.parse(Data(#"{"choices":[{"message":{"content":"<think>hmm</think>Sure.","tool_calls":[{"id":"t1","type":"function","function":{"name":"fill_field","arguments":"{\"field\":\"full name\",\"value\":\"Sam Lee\"}"}},{"id":"t2","type":"function","function":{"name":"fill_field","arguments":"{\"field\":\"Weekends\",\"value\":\"checked\"}"}},{"id":"t3","type":"function","function":{"name":"highlight_text","arguments":"{\"text\":\"Comments\"}"}},{"id":"t4","type":"function","function":{"name":"fill_field","arguments":"{\"field\":\"Nope\",\"value\":\"x\"}"}}]}}]}"#.utf8), provider: .openAI)
+check(oaReply.text == "Sure." && oaReply.toolCalls.count == 4, "ai: OpenAI reply parsed (thinking removed)")
+let anReply = try! AIClient.parse(Data(#"{"content":[{"type":"text","text":"Done"},{"type":"tool_use","id":"u1","name":"add_note","input":{"page":1,"note":"Check this","near_text":"Comments"}}]}"#.utf8), provider: .anthropic)
+check(anReply.text == "Done" && anReply.toolCalls.first?.name == "add_note", "ai: Anthropic reply parsed")
+check((try? AIClient.parse(Data(#"{"error":{"message":"bad key"}}"#.utf8), provider: .openAI)) == nil, "ai: error body reported")
+let props = (oaReply.toolCalls + anReply.toolCalls).map { AIAssistant.propose($0, in: aiDoc) }
+check(props[0].action != nil && props[0].summary.contains("Full name"), "ai: field matched without case")
+check(props[3].action == nil, "ai: unknown field skipped, not applied")
+let annBefore = aiDoc.page(at: 0)!.annotations.count
+check(aiDoc.page(at: 0)!.annotations.first { $0.fieldName == "Full name" }?.widgetStringValue != "Sam Lee", "ai: nothing changes before approval")
+for p in props { if let a = p.action { AIAssistant.apply(a) } }
+let aiFields = PDFOps.formFields(in: aiDoc)
+check(aiFields.first { $0.fieldName == "Full name" }?.widgetStringValue == "Sam Lee", "ai: approved fill applied")
+check(aiFields.first { $0.fieldName == "Weekends" }?.buttonWidgetState == .onState, "ai: approved checkbox ticked")
+check(aiDoc.page(at: 0)!.annotations.count >= annBefore + 2, "ai: highlight and note added")
+let ctx = AIAssistant.systemPrompt(for: aiDoc, title: "t.pdf", budget: 50_000, allowActions: true)
+check(ctx.contains("[Page 1]") && ctx.contains("\"Full name\"") && ctx.contains("Sam Lee"), "ai: context has text, fields and values")
+check(AIAssistant.documentText(aiDoc, budget: 20).truncated, "ai: long text cut to budget")
+let kcService = "PDF Analyst checks \(getpid())"
+check(Keychain.set("secret-123", account: "t", service: kcService) && Keychain.get(account: "t", service: kcService) == "secret-123", "ai: key saved in Keychain")
+Keychain.delete(account: "t", service: kcService)
+check(Keychain.get(account: "t", service: kcService) == nil, "ai: key removed from Keychain")
+
 try? FileManager.default.removeItem(at: tmp)
 print("OPS_OK")

@@ -5,7 +5,7 @@
 # PDF Analyst
 
 **A fast, native PDF viewer and editor for macOS.**<br>
-Read, mark up, fill in, sign, organize and convert PDFs, all on your Mac.
+Read, mark up, fill in, sign, organize and convert PDFs, all on your Mac, with an optional AI assistant.
 
 [![Release](https://img.shields.io/github/v/release/jacobcowanr/PDFAnalyst?sort=semver)](https://github.com/jacobcowanr/PDFAnalyst/releases/latest)
 [![CI](https://github.com/jacobcowanr/PDFAnalyst/actions/workflows/ci.yml/badge.svg)](https://github.com/jacobcowanr/PDFAnalyst/actions/workflows/ci.yml)
@@ -26,6 +26,7 @@ Read, mark up, fill in, sign, organize and convert PDFs, all on your Mac.
 - [Screenshots](#screenshots)
 - [Install](#install)
 - [Usage](#usage)
+- [AI Assistant (optional)](#ai-assistant-optional)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Build from source](#build-from-source)
 - [How it works](#how-it-works)
@@ -37,7 +38,7 @@ Read, mark up, fill in, sign, organize and convert PDFs, all on your Mac.
 
 - **Native.** Written in Swift with AppKit and PDFKit. It launches instantly and feels like a Mac app.
 - **Edits you can undo later.** Highlights, notes, shapes, text boxes and signatures are saved as standard PDF annotations. They reopen as editable objects here and show up in Preview, Acrobat and other readers.
-- **Private.** Everything happens on your Mac. No account, no uploads, no tracking, no AI.
+- **Private.** Everything happens on your Mac. No account, no uploads, no tracking. The AI assistant is optional and off until you turn it on, and it can run entirely on your Mac with Ollama.
 - **Free and open source** under the MIT license.
 
 ## Features
@@ -92,6 +93,7 @@ Open it from **Home ▸ Tools** or with ⇧⌘T.
 | | Measure, Redline, Draw | Measuring, insert/delete markup, freehand ink |
 | | Redact | Burns the marked areas into a copy of the page, so the hidden content is really gone, then runs OCR on that page again |
 | | Set Password | Saves a copy that needs a password to open |
+| | AI Assistant | Ask questions, summarize, translate, and let the assistant fill forms or mark up text after you approve each change. Optional and off by default |
 | Convert to PDF | Images to PDF | Photos and scans, one page per image |
 | | Word, Spreadsheet, Other Files to PDF | `.docx`, `.doc`, `.odt`, `.rtf`, `.pages`, `.xlsx`, `.csv`, `.numbers`, `.pptx`, `.key`, `.txt`, `.md`, `.html` and more |
 | Export PDF | PDF to Word | Editable text that flows like a normal document, or *keep the layout* (LibreOffice) |
@@ -155,6 +157,45 @@ Text, RTF, HTML, Markdown, `.docx`, CSV and images convert without it. PDF Analy
 
 **Redact:** in the markup toolbar choose **Redact** and drag over the content. Then run **Tools ▸ Redact**, which saves a redacted copy and leaves your original as it was.
 
+## AI Assistant (optional)
+
+The assistant is **off by default**. Turn it on in **PDF Analyst ▸ Settings** (⌘,), pick a provider, and paste a key. Then open it with **View ▸ Show AI Assistant** (⌥⌘I) or **Tools ▸ AI Assistant**.
+
+| What it does | How |
+|---|---|
+| Answer questions about the open PDF | Type a question. Answers cite page numbers |
+| Summarize, list key points | One click each |
+| Translate | Pick from 16 languages |
+| Fill in a form | "Fill this in for Sam Lee, weekends only" |
+| Highlight, add notes, mark redactions | "Highlight every deadline", "Mark all account numbers for redaction" |
+
+**You approve every change.** When the assistant wants to change the document, it shows a list of its proposed changes. Nothing is applied until you click **Apply**, and you can untick anything you don't want.
+
+| Ask about the PDF and get changes for review | Settings |
+|---|---|
+| ![The assistant filled in a form after approval](docs/ai-assistant.png) | ![AI Assistant settings](docs/ai-settings.png) |
+
+![Review sheet listing the assistant's proposed changes](docs/ai-review.png)
+
+### Providers
+
+| Provider | What you need |
+|---|---|
+| **OpenRouter** | An [OpenRouter key](https://openrouter.ai/keys). It covers hundreds of models, including Nous Research's **Hermes 4** (the default), Llama, Mistral, Qwen, GPT and Claude |
+| **OpenAI** | An [OpenAI API key](https://platform.openai.com/api-keys) |
+| **Anthropic (Claude)** | An [Anthropic API key](https://console.anthropic.com/settings/keys) |
+| **Nous Portal or Hermes Agent** | The address of a Hermes Agent API server (default `http://localhost:8642/v1`) or another Nous endpoint, plus a key if it needs one |
+| **Ollama** | [Ollama](https://ollama.com) running on your Mac. Free and private, and nothing leaves your Mac |
+| **Other** | Any OpenAI-compatible `/v1/chat/completions` service, such as LM Studio, Together, Groq or vLLM |
+
+Click **Load Models** to list the models your account can use, and **Test Connection** to check that everything works.
+
+**About paid subscriptions:** pay-as-you-go API accounts and prepaid credits (OpenAI, Anthropic, OpenRouter, Nous Portal) all work with a key. Signing in with a consumer chat plan does not:
+- **Claude Pro/Max:** Anthropic's terms don't allow these sign-ins to be used in other apps.
+- **ChatGPT Plus/Pro:** OpenAI's plan sign-in is only open to apps it has approved.
+
+**Privacy:** API keys are stored in your macOS Keychain. Your question and the PDF's text (about 120,000 characters at most, or 16,000 for local models) go only to the provider you chose, and only when you ask something. Requests to remote servers must use HTTPS.
+
 ## Keyboard shortcuts
 
 | Action | Shortcut |
@@ -164,6 +205,7 @@ Text, RTF, HTML, Markdown, `.docx`, CSV and images convert without it. PDF Analy
 | Next / previous tab | ⌃Tab / ⌃⇧Tab |
 | Home / All Tools | ⇧⌘H / ⇧⌘T |
 | Show markup toolbar | ⇧⌘A |
+| Show AI Assistant / Settings | ⌥⌘I / ⌘, |
 | Find | ⌘F |
 | Zoom in / out / actual size | ⌘= / ⌘- / ⌘0 |
 | Fit page / fit width | ⌘1 / ⌘2 |
@@ -202,6 +244,10 @@ Sources/PDFAnalyst/
   SignatureView.swift            signature pad and the saved-signatures window
   SignatureStore.swift           signature storage, image import, signature stamps
   Tools.swift                    the Tools page actions
+  AIService.swift                AI providers, Keychain, and the API client (OpenAI-compatible and Anthropic)
+  AIAssistant.swift              document context and the changes the assistant may propose
+  AIPanelView.swift              the assistant side panel and the review sheet
+  AISettingsWindow.swift         Settings ▸ AI Assistant
   PDFOps*.swift                  document operations (no UI): pages, OCR, redaction,
                                  compare, conversions
   Theme.swift                    colors and styling
@@ -222,7 +268,7 @@ docs/         screenshots, demo video, sample forms
 
 ## Privacy
 
-PDF Analyst makes no network requests. Your files, signatures and settings stay on your Mac. macOS records your account name as the author of annotations you add, as it does in every app that uses PDFKit.
+PDF Analyst makes no network requests unless you turn on the AI Assistant. Even then, it only contacts the provider you picked, and only when you ask it something. Your files, signatures and settings stay on your Mac. macOS records your account name as the author of annotations you add, as it does in every app that uses PDFKit.
 
 ## Contributing
 

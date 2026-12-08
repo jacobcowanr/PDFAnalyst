@@ -9,7 +9,7 @@ enum ToolKind: CaseIterable {
   // Organize and optimize
   case recognizeText, managePages, compress, merge, compare, pageNumbers
   // Toolbox
-  case blank, measure, password, redact, redline, draw
+  case blank, measure, password, redact, redline, draw, assistant
   // Convert to PDF
   case imagesToPDF, wordToPDF, spreadsheetToPDF, otherToPDF
   // Export
@@ -27,7 +27,7 @@ enum ToolKind: CaseIterable {
     switch self {
     case .annotate, .edit, .sign, .fillForm, .createForm, .comment, .pageResize: return .edit
     case .recognizeText, .managePages, .compress, .merge, .compare, .pageNumbers: return .organize
-    case .blank, .measure, .password, .redact, .redline, .draw: return .toolbox
+    case .blank, .measure, .password, .redact, .redline, .draw, .assistant: return .toolbox
     case .imagesToPDF, .wordToPDF, .spreadsheetToPDF, .otherToPDF: return .convert
     case .pdfToWord, .pdfToImage, .pdfToExcel, .pdfToPowerPoint: return .export
     }
@@ -54,6 +54,7 @@ enum ToolKind: CaseIterable {
     case .redact: return "Redact"
     case .redline: return "Redline"
     case .draw: return "Draw"
+    case .assistant: return "AI Assistant"
     case .imagesToPDF: return "Images to PDF"
     case .wordToPDF: return "Word to PDF"
     case .spreadsheetToPDF: return "Spreadsheet to PDF"
@@ -86,6 +87,7 @@ enum ToolKind: CaseIterable {
     case .redact: return "rectangle.inset.filled"
     case .redline: return "pencil.line"
     case .draw: return "scribble.variable"
+    case .assistant: return "sparkles"
     case .imagesToPDF: return "photo.on.rectangle"
     case .wordToPDF: return "doc.richtext"
     case .spreadsheetToPDF: return "tablecells"
@@ -118,6 +120,7 @@ enum ToolKind: CaseIterable {
     case .redact: return "Permanently black out content"
     case .redline: return "Mark insertions and deletions"
     case .draw: return "Freehand ink"
+    case .assistant: return "Ask, summarize, translate (optional)"
     case .imagesToPDF: return "Turn photos and scans into a PDF"
     case .wordToPDF: return "Convert a Word document"
     case .spreadsheetToPDF: return "Convert a spreadsheet"
@@ -131,7 +134,7 @@ enum ToolKind: CaseIterable {
 
   var isReady: Bool {
     switch self {
-    case .annotate, .sign, .fillForm, .createForm, .comment, .draw,
+    case .annotate, .sign, .fillForm, .createForm, .comment, .draw, .assistant,
          .pageResize, .managePages, .compress, .merge, .pageNumbers,
          .blank, .password, .imagesToPDF, .pdfToImage,
          .edit, .recognizeText, .compare, .measure, .redact, .redline,
@@ -155,6 +158,7 @@ extension DocumentWindow {
     case .annotate: withDocument { [weak self] t in t.activateTool(.select); if !t.isAnnotationBarVisible { t.toggleAnnotationToolbar() }; self?.updateChrome() }
     case .sign: withDocument { t in t.chooseSignature() }
     case .fillForm: withDocument { t in t.openFormSheet() }
+    case .assistant: withDocument { [weak self] t in if !t.isAssistantVisible { t.toggleAssistant() }; self?.updateChrome() }
     case .createForm: withDocument { [weak self] t in t.createForm(); self?.updateChrome() }
     case .comment: withDocument { [weak self] t in t.activateTool(.note); t.flash("Click on the page to add a comment"); self?.updateChrome() }
     case .draw: withDocument { [weak self] t in t.activateTool(.ink); t.flash("Draw on the page"); self?.updateChrome() }

@@ -196,6 +196,9 @@ final class PDFTabController: NSViewController {
   let pdfView = AnalystPDFView()
   private let overlay = DrawingOverlayView()
   private let fieldOutlines = FieldOutlineView()
+  private let aiPanel = AIPanelView()
+  private var aiPanelWidth: NSLayoutConstraint!
+  var isAssistantVisible: Bool { !aiPanel.isHidden }
   var tool: AnnotationTool = .select {
     didSet {
       overlay.tool = tool
@@ -277,6 +280,12 @@ final class PDFTabController: NSViewController {
     annotationBar.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(annotationBar)
 
+    aiPanel.translatesAutoresizingMaskIntoConstraints = false
+    aiPanel.tab = self
+    aiPanel.isHidden = true
+    container.addSubview(aiPanel)
+    aiPanelWidth = aiPanel.widthAnchor.constraint(equalToConstant: 0)
+
     barVisibleConstraint = pdfView.topAnchor.constraint(equalTo: annotationBar.bottomAnchor)
     barHiddenConstraint = pdfView.topAnchor.constraint(equalTo: container.topAnchor)
 
@@ -288,8 +297,12 @@ final class PDFTabController: NSViewController {
 
       barVisibleConstraint,
       pdfView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-      pdfView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      pdfView.trailingAnchor.constraint(equalTo: aiPanel.leadingAnchor),
       pdfView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+      aiPanel.topAnchor.constraint(equalTo: pdfView.topAnchor),
+      aiPanel.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+      aiPanel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      aiPanelWidth,
 
       fieldOutlines.leadingAnchor.constraint(equalTo: pdfView.leadingAnchor),
       fieldOutlines.trailingAnchor.constraint(equalTo: pdfView.trailingAnchor),
@@ -573,6 +586,24 @@ final class PDFTabController: NSViewController {
       self.fieldOutlines.needsDisplay = true
       self.pdfView.setNeedsDisplay(self.pdfView.bounds)
     }
+  }
+
+  /// Shows or hides the AI Assistant panel beside the page.
+  func toggleAssistant() {
+    let show = aiPanel.isHidden
+    aiPanel.isHidden = !show
+    aiPanelWidth.constant = show ? 340 : 0
+    aiPanel.refreshState()
+    if show { aiPanel.focusInput() }
+    onChromeChange?()
+  }
+
+  /// The assistant changed the document: redraw it.
+  func documentChangedByAssistant() {
+    pdfView.layoutDocumentView()
+    pdfView.setNeedsDisplay(pdfView.bounds)
+    fieldOutlines.needsDisplay = true
+    onChromeChange?()
   }
 
   func toggleAnnotationToolbar() {
