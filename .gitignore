@@ -7,3 +7,4 @@ build/
 *.app
 .DS_Store
 Sources.backup*/
+dist/

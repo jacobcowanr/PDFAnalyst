@@ -1,84 +1,217 @@
+<div align="center">
+
+<img src="docs/logo.png" width="128" height="128" alt="PDF Analyst icon">
+
 # PDF Analyst
 
-A native macOS PDF viewer and editor written in Swift with AppKit and PDFKit. Open a PDF, mark it up, fill it in, sign it, and save. Everything you add stays editable when you reopen the file.
+**A fast, native PDF viewer and editor for macOS.**<br>
+Read, mark up, fill in, sign, organize and convert PDFs, all on your Mac.
 
-![Filling out a form and signing it](docs/demo.gif)
+[![Release](https://img.shields.io/github/v/release/jacobcowanr/PDFAnalyst?sort=semver)](https://github.com/jacobcowanr/PDFAnalyst/releases/latest)
+![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey?logo=apple)
+![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-The demo fills in a plain, non-fillable PDF ([docs/sample-form.pdf](docs/sample-form.pdf)) with the Text Box tool, then places a saved signature. Full-quality video: [docs/demo.mp4](docs/demo.mp4).
+[Download](https://github.com/jacobcowanr/PDFAnalyst/releases/latest) · [Features](#features) · [Install](#install) · [Usage](#usage) · [Build from source](#build-from-source)
+
+<img src="docs/demo.gif" width="800" alt="Filling out a plain PDF form with text boxes and a saved signature">
+
+</div>
+
+## Contents
+
+- [Why PDF Analyst](#why-pdf-analyst)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Install](#install)
+- [Usage](#usage)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Build from source](#build-from-source)
+- [How it works](#how-it-works)
+- [Privacy](#privacy)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Why PDF Analyst
+
+- **Native.** Written in Swift with AppKit and PDFKit. It launches instantly and feels like a Mac app.
+- **Edits you can undo later.** Highlights, notes, shapes, text boxes and signatures are saved as standard PDF annotations. They reopen as editable objects here and show up in Preview, Acrobat and other readers.
+- **Private.** Everything happens on your Mac. No account, no uploads, no tracking, no AI.
+- **Free and open source** under the MIT license.
+
+## Features
+
+### Viewing
+| | |
+|---|---|
+| Tabs | Open several PDFs in one window and switch with ⌃Tab |
+| Sidebar | Page thumbnails, the document outline (bookmarks), and full-text search results |
+| Navigation | Continuous scrolling, zoom presets, Fit Page, Fit Width, Actual Size, rotate left or right |
+| Opening files | Open dialog, drag and drop onto the window, Open Recent, and a Home screen with recent files and favorites |
+
+### Annotate and edit
+Pick a tool from the markup toolbar (⇧⌘A), then click or drag on the page.
+
+| Tool | What it does |
+|---|---|
+| Highlight, Underline, Strikethrough | Select text to mark it up, in any of the toolbar colors |
+| Note | Adds a sticky note you can open and edit later |
+| Text Box | Types text straight onto the page, which is ideal for filling in forms that have no fields |
+| Ink | Freehand drawing with an adjustable line width |
+| Rectangle, Ellipse, Line | Drag to draw shapes |
+| Edit Text | Click a line of text to change what it says |
+| Insert Text | Adds a red caret and the new wording, for redlining |
+| Measure | Drag between two points to label the distance in inches or millimetres, following your system setting |
+| Redact | Drag over anything that must be removed, then apply it from the Tools page |
+
+### Forms and signatures
+- **Fill Form** lists every field in a fillable (AcroForm) PDF so you can type values in. The values stay editable after saving.
+- **Flat PDFs** (scans or forms without fields) can be filled in with the Text Box tool, as shown in the demo above.
+- **Saved signatures:** keep up to 5. Draw one with the mouse or trackpad, or import a photo or scan of your signature. With **Remove the paper background** checked, the paper turns transparent and the image is cropped to the ink.
+- **Placing a signature:** click to drop it at a standard size, or drag to set the size. Afterwards, with the Select tool, drag it to move it, drag its bottom-right corner to resize it, or press Delete to remove it.
+
+### Tools page
+Open it from **Home ▸ Tools** or with ⇧⌘T.
+
+| Group | Tool | What it does |
+|---|---|---|
+| Edit PDFs | Annotate, Edit Text, Sign PDF, Fill Form, Comment | Shortcuts into the tools above |
+| | Page Resize | Puts every page on a new paper size: Letter, Legal, Tabloid, A3, A4 or A5 |
+| Organize and Optimize | Recognize Text | OCR with Apple's Vision framework. It adds an invisible text layer, so scanned pages become searchable and selectable |
+| | Manage Pages | Reorder, rotate, delete, insert and extract pages |
+| | Compress PDF | *Balanced* recompresses images and keeps the text. *Smallest* turns the pages into images |
+| | Merge PDFs | Combines several PDFs into one |
+| | Compare PDFs | Diffs the text of two versions. You get a copy of the newer file with additions highlighted, plus a change report |
+| | Page Numbers | Six positions and four formats (`1`, `Page 1`, `Page 1 of N`, `1 / N`), added as editable text |
+| Toolbox | Blank PDF | Creates a new document with any number of pages |
+| | Measure, Redline, Draw | Measuring, insert/delete markup, freehand ink |
+| | Redact | Burns the marked areas into a copy of the page, so the hidden content is really gone, then runs OCR on that page again |
+| | Set Password | Saves a copy that needs a password to open |
+| Convert to PDF | Images to PDF | Photos and scans, one page per image |
+| | Word, Spreadsheet, Other Files to PDF | `.docx`, `.doc`, `.odt`, `.rtf`, `.pages`, `.xlsx`, `.csv`, `.numbers`, `.pptx`, `.key`, `.txt`, `.md`, `.html` and more |
+| Export PDF | PDF to Word | Editable text that flows like a normal document, or *keep the layout* (LibreOffice) |
+| | PDF to Excel | Detects tables and writes a real `.xlsx` |
+| | PDF to Image | PNG or JPEG for every page, at the resolution you pick |
+| | PDF to PowerPoint | One slide per page (LibreOffice) |
 
 ## Screenshots
 
 | Home | Tools |
 |---|---|
-| ![Home](docs/home.png) | ![Tools](docs/tools.png) |
+| ![Home screen with quick tools and recent files](docs/home.png) | ![Tools page](docs/tools.png) |
 
-| Filled-in form | Saved signatures |
+| A plain PDF filled in and signed | Saved signatures |
 |---|---|
-| ![Filled form](docs/filled-form.png) | ![Signatures](docs/signatures.png) |
+| ![Filled-in form](docs/filled-form.png) | ![Signatures window](docs/signatures.png) |
 
-## Features
+## Install
 
-**Viewing**
-- Tabs, page thumbnails, outline, text search, recent files, drag and drop
-- Continuous scrolling, zoom, fit page or width, rotate
+### Download (easiest)
 
-**Annotating** (saved as real PDF annotations, editable after reopening)
-- Highlight, underline, strikethrough
-- Sticky notes, text boxes, freehand ink, rectangles, ovals, lines
-- Edit or insert text on the page, redline (insertions and deletions)
-- Measure distances in inches or millimetres
+1. Download `PDF-Analyst-<version>-macOS.zip` from the [latest release](https://github.com/jacobcowanr/PDFAnalyst/releases/latest).
+2. Unzip it and drag **PDF Analyst.app** into **Applications**.
+3. The first time you open it, macOS will block it, because the app is ad-hoc signed and not notarized by Apple. Open **System Settings ▸ Privacy & Security**, scroll down, and click **Open Anyway**. Or run this once in Terminal:
 
-**Forms and signatures**
-- Fill AcroForm text fields, or type anywhere on a flat PDF with text boxes
-- Save up to 5 signatures: draw one, or import a photo or scan of your signature (the paper background is removed automatically)
-- Place a signature with a click or a drag, then move, resize or delete it
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/PDF Analyst.app"
+   ```
 
-**Tools**
-- Organize: manage pages (reorder, rotate, delete, insert, extract), merge, compress, page numbers, page resize
-- Recognize text (OCR with Apple Vision) to make scans searchable
-- Redact: permanently blacks out marked areas on a copy
-- Compare two PDFs and get a highlighted copy plus a report of the changes
-- Set a password, create a blank PDF
-- Convert to PDF: images, Word, spreadsheets, text and other files
-- Export PDF: Word, Excel, PowerPoint, PNG or JPEG
+### Optional: LibreOffice
 
-Everything runs on your Mac. Nothing is uploaded.
+Install [LibreOffice](https://www.libreoffice.org/download/) (free) for:
+- Word, PowerPoint, Pages, Keynote and spreadsheet files to PDF
+- PDF to PowerPoint
+- PDF to Word with the original page layout kept
 
-## Requirements
+Text, RTF, HTML, Markdown, `.docx`, CSV and images convert without it. PDF Analyst finds LibreOffice in `/Applications`, `~/Applications` or Homebrew automatically.
 
-- macOS 13 or later
-- Xcode or the Swift 6 toolchain
-- Optional: [LibreOffice](https://www.libreoffice.org) in `/Applications`. It is only used for Word, PowerPoint and spreadsheet conversions and for layout-preserving Word export. Every other feature works without it.
+## Usage
 
-## Build and run
+**Fill in a form that has no fields**
+1. Open the PDF and press ⇧⌘A to show the markup toolbar.
+2. Choose **Text Box**, click on a blank line, type, and press Return.
+3. Choose **Tools ▸ Sign PDF**, pick a signature, and click or drag where it goes.
+4. Press ⌘S.
+
+**Fill in a fillable form:** click **Fill Form…** in the toolbar, select a field, type its value and choose **Set Value**.
+
+**Add a signature:** go to **Tools ▸ Sign PDF** and use **Draw New…** or **Import Image…**. You can save up to 5 signatures. Select one and click **Delete** to remove it.
+
+**Make a scan searchable:** open it and run **Tools ▸ Recognize Text**. Then use ⌘F to search it.
+
+**Redact:** in the markup toolbar choose **Redact** and drag over the content. Then run **Tools ▸ Redact**, which saves a redacted copy and leaves your original as it was.
+
+## Keyboard shortcuts
+
+| Action | Shortcut |
+|---|---|
+| Open / New / Save / Save As | ⌘O / ⌘N / ⌘S / ⇧⌘S |
+| Close tab | ⌘W |
+| Next / previous tab | ⌃Tab / ⌃⇧Tab |
+| Home / All Tools | ⇧⌘H / ⇧⌘T |
+| Show markup toolbar | ⇧⌘A |
+| Find | ⌘F |
+| Zoom in / out / actual size | ⌘= / ⌘- / ⌘0 |
+| Fit page / fit width | ⌘1 / ⌘2 |
+| Rotate left / right | ⌘L / ⌘R |
+| Toggle sidebar | ⌃⌘S |
+| Sidebar: thumbnails / outline / search | ⌃⌘T / ⌥⌘O / ⌃⌥⌘F |
+| Undo / redo | ⌘Z / ⇧⌘Z |
+| Delete selected signature | Delete |
+
+## Build from source
+
+Requirements: macOS 13 or later, and Xcode 16 or later (or the Swift 6 toolchain).
 
 ```bash
 git clone https://github.com/jacobcowanr/PDFAnalyst.git && cd PDFAnalyst && ./build.sh
 ```
 
-`build.sh` builds a release binary, wraps it in `PDF Analyst.app`, signs it ad hoc, installs it to `/Applications` (moving any older copy to `/tmp`), and then runs two checks: an annotation round trip (`ROUNDTRIP_OK`) and the tools check (`OPS_OK`).
+| Command | What it does |
+|---|---|
+| `./build.sh` | Builds, signs, installs to `/Applications` (moving any older copy to `/tmp`), then runs the checks |
+| `./scripts/package.sh` | Builds an ad-hoc signed `dist/PDF Analyst.app` without installing it. Add `--zip` to also make a release zip |
+| `./scripts/check.sh` | Runs the automated checks. They must print `ROUNDTRIP_OK` and `OPS_OK` |
+| `swift build && .build/debug/PDFAnalyst` | Quick debug build and run |
 
-To build without installing:
-
-```bash
-swift build -c release && .build/release/PDFAnalyst
-```
-
-Signatures are stored as PNG files in `~/Library/Application Support/PDF Analyst/Signatures`.
-
-## Project layout
+### Project layout
 
 ```
-Sources/PDFAnalyst/   app code (AppKit + PDFKit)
-Tests/                round-trip and tools checks used by build.sh
-Resources/            Info.plist and app icon
-docs/                 screenshots, demo video, sample form
+Sources/PDFAnalyst/
+  App.swift, AppDelegate.swift   app entry, menus, shortcuts
+  DocumentWindow.swift           window, toolbar, tabs
+  HomeView.swift                 Home, Tools, Recents and Favorites pages
+  PDFTabController.swift         viewer and markup tools for one document
+  SidebarController.swift        thumbnails, outline, search
+  FormSheet.swift                AcroForm filling
+  SignatureView.swift            signature pad and the saved-signatures window
+  SignatureStore.swift           signature storage, image import, signature stamps
+  Tools.swift                    the Tools page actions
+  PDFOps*.swift                  document operations (no UI): pages, OCR, redaction,
+                                 compare, conversions
+  Theme.swift                    colors and styling
+Tests/        round-trip and tools checks (run by scripts/check.sh and CI)
+Resources/    Info.plist and the app icon
+scripts/      packaging and check scripts
+docs/         screenshots, demo video, sample forms
 ```
 
-## About
+## How it works
 
-PDF Analyst is an original, clean-room implementation. No code or artwork was copied from any other PDF app. It has no built-in AI features.
+- **Annotations** are standard PDF annotation objects written through PDFKit. The round-trip check saves every kind, reopens the file, and confirms each one is still there and still editable.
+- **Signatures** are PNG files in `~/Library/Application Support/PDF Analyst/Signatures`. A placed signature is a stamp annotation whose appearance is the image, so other readers show it too.
+- **OCR** uses `VNRecognizeTextRequest` and draws the recognized text in invisible mode on top of the page image.
+- **Redaction** never just covers content. The page is rendered at 220 dpi with the boxes burned in, so nothing underneath survives.
+- **Excel export** rebuilds table rows from character positions and writes the `.xlsx` package directly.
+
+## Privacy
+
+PDF Analyst makes no network requests. Your files, signatures and settings stay on your Mac. macOS records your account name as the author of annotations you add, as it does in every app that uses PDFKit.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and use the issue templates for bugs and feature requests.
 
 ## License
 
-[MIT](LICENSE)
+Released under the [MIT License](LICENSE). PDF Analyst is an original, clean-room implementation: no code or artwork was copied from any other PDF app.
