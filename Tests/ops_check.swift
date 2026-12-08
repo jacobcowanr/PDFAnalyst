@@ -242,5 +242,68 @@ var sigInk = 0
 for y in 100..<220 { for x in 100..<340 { if let c = sigImg.colorAt(x: x, y: sigImg.pixelsHigh - y), c.brightnessComponent < 0.6 { sigInk += 1 } } }
 check(sigInk > 50, "signature: stamp image shows after reopening (\(sigInk) ink px)")
 
+// Create Form: a flat form with underlines, a box, checkboxes, a filled header and underlined text
+let flatForm = PDFOps.makePDF(pageCount: 1, mediaBox: { _ in CGRect(x: 0, y: 0, width: 612, height: 792) }) { _, ctx, box in
+  ctx.setFillColor(NSColor.white.cgColor); ctx.fill(box)
+  NSGraphicsContext.saveGraphicsState()
+  NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+  func say(_ t: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat = 11, color: NSColor = .black) {
+    (t as NSString).draw(at: NSPoint(x: x, y: y), withAttributes: [.font: NSFont.systemFont(ofSize: size), .foregroundColor: color])
+  }
+  ctx.setFillColor(NSColor(srgbRed: 0.66, green: 0.16, blue: 0.16, alpha: 1).cgColor)
+  ctx.fill(CGRect(x: 0, y: 732, width: 612, height: 60))
+  say("Membership Application", 54, 750, size: 22, color: .white)
+  ctx.setStrokeColor(NSColor(white: 0.55, alpha: 1).cgColor); ctx.setLineWidth(0.8)
+  // "Label: ______" on one line
+  say("Full name:", 54, 682); ctx.stroke(CGRect(x: 120, y: 680, width: 300, height: 0))
+  // label above the line
+  say("Email address", 54, 640); ctx.strokeLineSegments(between: [CGPoint(x: 54, y: 618), CGPoint(x: 400, y: 618)])
+  // underlined text is not a field
+  say("Read the rules first", 54, 590); ctx.strokeLineSegments(between: [CGPoint(x: 54, y: 588), CGPoint(x: 160, y: 588)])
+  // checkboxes with labels to the right
+  ctx.stroke(CGRect(x: 54, y: 540, width: 11, height: 11)); say("Weekends", 72, 540)
+  ctx.stroke(CGRect(x: 180, y: 540, width: 11, height: 11)); say("Evenings", 198, 540)
+  // a large comments box with its label above
+  say("Comments", 54, 500); ctx.stroke(CGRect(x: 54, y: 400, width: 400, height: 92))
+  // a box that already holds words is not a field
+  ctx.stroke(CGRect(x: 54, y: 340, width: 200, height: 30)); say("Office use only", 60, 350)
+  NSGraphicsContext.restoreGraphicsState()
+}!
+let ffPage = flatForm.page(at: 0)!
+let detected = PDFOps.detectFormFields(on: ffPage)
+for f in detected { print("       found \(f.kind) “\(f.name)” \(f.rect.integral)") }
+check(detected.filter { $0.kind == .text }.count == 2, "create form: 2 underline text fields found")
+check(detected.filter { $0.kind == .checkbox }.count == 2, "create form: 2 checkboxes found")
+check(detected.filter { $0.kind == .multilineText }.count == 1, "create form: comments box becomes a multi-line field")
+check(detected.count == 5, "create form: header, underlined text and labelled box ignored")
+check(detected.contains { $0.name == "Full name" }, "create form: name from label left of the line")
+check(detected.contains { $0.name == "Email address" }, "create form: name from label above the line")
+check(detected.contains { $0.name == "Weekends" && $0.kind == .checkbox }, "create form: checkbox named from label on its right")
+check(detected.contains { $0.name == "Comments" }, "create form: box named from label above")
+check(PDFOps.addDetectedFormFields(to: flatForm) == 5, "create form: fields added")
+check(PDFOps.addDetectedFormFields(to: flatForm) == 0, "create form: running again adds no duplicates")
+let manual = PDFOps.makeFormField(.text, name: PDFOps.uniqueFieldName("Full name", in: flatForm), rect: CGRect(x: 300, y: 200, width: 150, height: 20))
+check(manual.fieldName == "Full name 2", "create form: duplicate names get a number")
+ffPage.addAnnotation(manual)
+ffPage.removeAnnotation(manual)
+check(PDFOps.formFields(in: flatForm).count == 5, "create form: field deleted")
+let ffURL = tmp.appendingPathComponent("fillable.pdf"); check(PDFOps.writeDocument(flatForm, to: ffURL), "create form: saved")
+let ffBytes = (try? Data(contentsOf: ffURL)) ?? Data()
+check(ffBytes.range(of: Data("/AcroForm".utf8)) != nil, "create form: saved file has an AcroForm")
+let ffBack = PDFDocument(url: ffURL)!
+let backFields = PDFOps.formFields(in: ffBack)
+check(backFields.count == 5, "create form: fields survive save and reopen")
+check(Set(backFields.compactMap(\.fieldName)) == Set(detected.map(\.name)), "create form: names survive save and reopen")
+check(backFields.contains { $0.widgetFieldType == .button && $0.widgetControlType == .checkBoxControl }, "create form: checkboxes are real checkboxes")
+// fill it in and save again
+backFields.first { $0.fieldName == "Full name" }!.widgetStringValue = "Sam Lee"
+backFields.first { $0.fieldName == "Weekends" }!.buttonWidgetState = .onState
+let filledURL = tmp.appendingPathComponent("filled.pdf"); check(PDFOps.writeDocument(ffBack, to: filledURL), "create form: filled copy saved")
+let filledBytes = String(data: (try? Data(contentsOf: filledURL)) ?? Data(), encoding: .isoLatin1) ?? ""
+check(filledBytes.components(separatedBy: "/AcroForm").count - 1 >= 1 && filledBytes.hasSuffix("%%EOF\n"), "create form: re-saved file keeps an AcroForm")
+let filled = PDFOps.formFields(in: PDFDocument(url: filledURL)!)
+check(filled.first { $0.fieldName == "Full name" }?.widgetStringValue == "Sam Lee", "create form: typed value saved")
+check(filled.first { $0.fieldName == "Weekends" }?.buttonWidgetState == .onState, "create form: ticked checkbox saved")
+
 try? FileManager.default.removeItem(at: tmp)
 print("OPS_OK")

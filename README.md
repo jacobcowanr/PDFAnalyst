@@ -8,6 +8,7 @@
 Read, mark up, fill in, sign, organize and convert PDFs, all on your Mac.
 
 [![Release](https://img.shields.io/github/v/release/jacobcowanr/PDFAnalyst?sort=semver)](https://github.com/jacobcowanr/PDFAnalyst/releases/latest)
+[![CI](https://github.com/jacobcowanr/PDFAnalyst/actions/workflows/ci.yml/badge.svg)](https://github.com/jacobcowanr/PDFAnalyst/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey?logo=apple)
 ![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -61,10 +62,13 @@ Pick a tool from the markup toolbar (⇧⌘A), then click or drag on the page.
 | Rectangle, Ellipse, Line | Drag to draw shapes |
 | Edit Text | Click a line of text to change what it says |
 | Insert Text | Adds a red caret and the new wording, for redlining |
+| Text Field, Checkbox | Add a fillable form field: drag for a text field, click for a checkbox |
+| Edit Fields | Move, resize, rename (double-click) or delete form fields |
 | Measure | Drag between two points to label the distance in inches or millimetres, following your system setting |
 | Redact | Drag over anything that must be removed, then apply it from the Tools page |
 
 ### Forms and signatures
+- **Create Form** turns a flat PDF into a fillable one. It finds blank underlines, boxes and checkbox squares, turns them into real AcroForm text fields, multi-line fields and checkboxes, and names each one from the label next to it. You can also add fields by hand with the **Text Field** and **Checkbox** tools. With **Edit Fields**, drag a field to move it, drag its corner to resize it, double-click it to rename it, or press Delete to remove it. The saved file is a standard fillable PDF that also works in Preview, Acrobat and browsers.
 - **Fill Form** lists every field in a fillable (AcroForm) PDF so you can type values in. The values stay editable after saving.
 - **Flat PDFs** (scans or forms without fields) can be filled in with the Text Box tool, as shown in the demo above.
 - **Saved signatures:** keep up to 5. Draw one with the mouse or trackpad, or import a photo or scan of your signature. With **Remove the paper background** checked, the paper turns transparent and the image is cropped to the ink.
@@ -76,6 +80,7 @@ Open it from **Home ▸ Tools** or with ⇧⌘T.
 | Group | Tool | What it does |
 |---|---|---|
 | Edit PDFs | Annotate, Edit Text, Sign PDF, Fill Form, Comment | Shortcuts into the tools above |
+| | Create Form | Detects blank lines, boxes and checkboxes and makes them fillable fields |
 | | Page Resize | Puts every page on a new paper size: Letter, Legal, Tabloid, A3, A4 or A5 |
 | Organize and Optimize | Recognize Text | OCR with Apple's Vision framework. It adds an invisible text layer, so scanned pages become searchable and selectable |
 | | Manage Pages | Reorder, rotate, delete, insert and extract pages |
@@ -103,6 +108,10 @@ Open it from **Home ▸ Tools** or with ⇧⌘T.
 | A plain PDF filled in and signed | Saved signatures |
 |---|---|
 | ![Filled-in form](docs/filled-form.png) | ![Signatures window](docs/signatures.png) |
+
+| Create Form: fields found automatically on a flat PDF |
+|---|
+| ![Create Form with detected fields outlined and named](docs/create-form.png) |
 
 ## Install
 
@@ -132,6 +141,11 @@ Text, RTF, HTML, Markdown, `.docx`, CSV and images convert without it. PDF Analy
 2. Choose **Text Box**, click on a blank line, type, and press Return.
 3. Choose **Tools ▸ Sign PDF**, pick a signature, and click or drag where it goes.
 4. Press ⌘S.
+
+**Make a flat PDF fillable**
+1. Open the PDF and choose **Tools ▸ Create Form**. The fields it finds are outlined and named.
+2. Adjust them with **Edit Fields**, or add more with **Text Field** and **Checkbox**.
+3. Press ⌘S. Anyone can now fill in the form in any PDF app. Try it on [docs/sample-form-for-fields.pdf](docs/sample-form-for-fields.pdf).
 
 **Fill in a fillable form:** click **Fill Form…** in the toolbar, select a field, type its value and choose **Set Value**.
 
@@ -184,6 +198,7 @@ Sources/PDFAnalyst/
   PDFTabController.swift         viewer and markup tools for one document
   SidebarController.swift        thumbnails, outline, search
   FormSheet.swift                AcroForm filling
+  PDFOps+Forms.swift             Create Form: field detection and AcroForm saving
   SignatureView.swift            signature pad and the saved-signatures window
   SignatureStore.swift           signature storage, image import, signature stamps
   Tools.swift                    the Tools page actions
@@ -202,6 +217,7 @@ docs/         screenshots, demo video, sample forms
 - **Signatures** are PNG files in `~/Library/Application Support/PDF Analyst/Signatures`. A placed signature is a stamp annotation whose appearance is the image, so other readers show it too.
 - **OCR** uses `VNRecognizeTextRequest` and draws the recognized text in invisible mode on top of the page image.
 - **Redaction** never just covers content. The page is rendered at 220 dpi with the boxes burned in, so nothing underneath survives.
+- **Create Form** renders each page to grayscale and looks for thin horizontal and vertical strokes. Two matching horizontal lines joined by vertical ones make a box: small squares become checkboxes, short boxes become text fields, and tall boxes become multi-line fields. A long line with clear space above it becomes a text field, while text that sits right on its line counts as underlined text and is skipped. PDFKit doesn't write the AcroForm dictionary other readers need, so saving appends a small incremental update that adds it.
 - **Excel export** rebuilds table rows from character positions and writes the `.xlsx` package directly.
 
 ## Privacy

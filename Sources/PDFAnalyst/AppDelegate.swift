@@ -197,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
       header.isEnabled = false
       menu.addItem(header)
       for tool in ready {
-        let mi = item(title: tool.title + ([.annotate, .sign, .comment, .draw, .edit, .measure, .redline].contains(tool) ? "" : "…"),
+        let mi = item(title: tool.title + ([.annotate, .sign, .comment, .draw, .edit, .measure, .redline, .createForm].contains(tool) ? "" : "…"),
                       keyEquivalent: "", modifiers: [], action: #selector(runToolMenu(_:)))
         mi.tag = ToolKind.allCases.firstIndex(of: tool) ?? 0
         mi.image = NSImage(systemSymbolName: tool.symbol, accessibilityDescription: nil)

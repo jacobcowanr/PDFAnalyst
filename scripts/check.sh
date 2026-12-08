@@ -15,5 +15,5 @@ echo "== Tools check…"
 cp Tests/ops_check.swift "$T/ops/main.swift"
 swiftc -suppress-warnings "$T/ops/main.swift" Sources/PDFAnalyst/PDFOps.swift \
   "Sources/PDFAnalyst/PDFOps+Text.swift" "Sources/PDFAnalyst/PDFOps+Office.swift" \
-  Sources/PDFAnalyst/SignatureStore.swift -o "$T/ops-check"
+  "Sources/PDFAnalyst/PDFOps+Forms.swift" Sources/PDFAnalyst/SignatureStore.swift -o "$T/ops-check"
 "$T/ops-check" "$T/roundtrip-in.pdf"

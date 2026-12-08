@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// Every tool on the Tools page. `isReady` is false for tools still being built.
 enum ToolKind: CaseIterable {
   // Edit PDFs
-  case annotate, edit, sign, fillForm, comment, pageResize
+  case annotate, edit, sign, fillForm, createForm, comment, pageResize
   // Organize and optimize
   case recognizeText, managePages, compress, merge, compare, pageNumbers
   // Toolbox
@@ -25,7 +25,7 @@ enum ToolKind: CaseIterable {
 
   var group: Group {
     switch self {
-    case .annotate, .edit, .sign, .fillForm, .comment, .pageResize: return .edit
+    case .annotate, .edit, .sign, .fillForm, .createForm, .comment, .pageResize: return .edit
     case .recognizeText, .managePages, .compress, .merge, .compare, .pageNumbers: return .organize
     case .blank, .measure, .password, .redact, .redline, .draw: return .toolbox
     case .imagesToPDF, .wordToPDF, .spreadsheetToPDF, .otherToPDF: return .convert
@@ -39,6 +39,7 @@ enum ToolKind: CaseIterable {
     case .edit: return "Edit Text"
     case .sign: return "Sign PDF"
     case .fillForm: return "Fill Form"
+    case .createForm: return "Create Form"
     case .comment: return "Comment"
     case .pageResize: return "Page Resize"
     case .recognizeText: return "Recognize Text"
@@ -70,6 +71,7 @@ enum ToolKind: CaseIterable {
     case .edit: return "character.cursor.ibeam"
     case .sign: return "signature"
     case .fillForm: return "list.bullet.rectangle"
+    case .createForm: return "checklist"
     case .comment: return "text.bubble"
     case .pageResize: return "arrow.up.left.and.arrow.down.right"
     case .recognizeText: return "text.viewfinder"
@@ -101,6 +103,7 @@ enum ToolKind: CaseIterable {
     case .edit: return "Change text on the page"
     case .sign: return "Draw or import, save up to 5, place"
     case .fillForm: return "Type into form fields"
+    case .createForm: return "Turn blank lines and boxes into fields"
     case .comment: return "Add sticky-note comments"
     case .pageResize: return "Put every page on a new paper size"
     case .recognizeText: return "Make scanned pages searchable"
@@ -128,7 +131,7 @@ enum ToolKind: CaseIterable {
 
   var isReady: Bool {
     switch self {
-    case .annotate, .sign, .fillForm, .comment, .draw,
+    case .annotate, .sign, .fillForm, .createForm, .comment, .draw,
          .pageResize, .managePages, .compress, .merge, .pageNumbers,
          .blank, .password, .imagesToPDF, .pdfToImage,
          .edit, .recognizeText, .compare, .measure, .redact, .redline,
@@ -152,6 +155,7 @@ extension DocumentWindow {
     case .annotate: withDocument { [weak self] t in t.activateTool(.select); if !t.isAnnotationBarVisible { t.toggleAnnotationToolbar() }; self?.updateChrome() }
     case .sign: withDocument { t in t.chooseSignature() }
     case .fillForm: withDocument { t in t.openFormSheet() }
+    case .createForm: withDocument { [weak self] t in t.createForm(); self?.updateChrome() }
     case .comment: withDocument { [weak self] t in t.activateTool(.note); t.flash("Click on the page to add a comment"); self?.updateChrome() }
     case .draw: withDocument { [weak self] t in t.activateTool(.ink); t.flash("Draw on the page"); self?.updateChrome() }
     case .pageResize: withDocument { [weak self] t in self?.resizePages(t) }

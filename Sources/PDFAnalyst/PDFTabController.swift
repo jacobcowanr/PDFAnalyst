@@ -17,6 +17,9 @@ enum AnnotationTool: String, CaseIterable {
   case insertText = "Insert Text"
   case measure = "Measure"
   case redact = "Redact"
+  case textField = "Text Field"
+  case checkbox = "Checkbox"
+  case editFields = "Edit Fields"
 
   var symbolName: String {
     switch self {
@@ -35,6 +38,9 @@ enum AnnotationTool: String, CaseIterable {
     case .insertText: return "text.insert"
     case .measure: return "ruler"
     case .redact: return "rectangle.inset.filled"
+    case .textField: return "character.textbox.badge.sparkles"
+    case .checkbox: return "checkmark.square"
+    case .editFields: return "rectangle.dashed"
     }
   }
 
@@ -55,6 +61,9 @@ enum AnnotationTool: String, CaseIterable {
     case .insertText: return "Insert — click where new text goes (redline)"
     case .measure: return "Measure — drag between two points"
     case .redact: return "Redact — drag over content to remove"
+    case .textField: return "Text Field — drag to add a fillable field"
+    case .checkbox: return "Checkbox — click to add a fillable checkbox"
+    case .editFields: return "Edit Fields — move, resize, rename (double-click) or delete form fields"
     }
   }
 
@@ -62,7 +71,7 @@ enum AnnotationTool: String, CaseIterable {
   var usesOverlay: Bool {
     switch self {
     case .ink, .rect, .ellipse, .line, .signature, .note, .freeText,
-         .editText, .insertText, .measure, .redact: return true
+         .editText, .insertText, .measure, .redact, .textField, .checkbox: return true
     default: return false
     }
   }
@@ -83,8 +92,17 @@ final class AnalystPDFView: PDFView {
   var onMouseUp: (() -> Void)?
   /// True while the Select tool is active, so placed signatures can be moved.
   var canEditSignatures: () -> Bool = { true }
-  /// The signature last clicked; Delete removes it.
-  private(set) weak var selectedSignature: PDFAnnotation?
+  /// True while Edit Fields is active: form fields are moved and resized instead of filled in.
+  var isEditingFields: () -> Bool = { false }
+  /// Called on a double-click on a form field while editing fields.
+  var onRenameField: ((PDFAnnotation) -> Void)?
+  /// The signature or form field last clicked; Delete removes it.
+  private(set) weak var selectedSignature: PDFAnnotation? {
+    didSet { if oldValue !== selectedSignature { onSelectionChange?() } }
+  }
+  var onSelectionChange: (() -> Void)?
+  /// The object being dragged moved.
+  var onDragMove: (() -> Void)?
   private var dragging: PDFAnnotation?
   private var dragStart = NSPoint.zero
   private var dragStartBounds = CGRect.zero
@@ -92,15 +110,24 @@ final class AnalystPDFView: PDFView {
 
   private func signature(at event: NSEvent) -> (PDFAnnotation, PDFPage, NSPoint)? {
     let vp = convert(event.locationInWindow, from: nil)
-    guard canEditSignatures(), let page = page(for: vp, nearest: false) else { return nil }
+    let fields = isEditingFields()
+    guard fields || canEditSignatures(), let page = page(for: vp, nearest: false) else { return nil }
     let pp = convert(vp, to: page)
     let slop = 6 / max(scaleFactor, 0.1)
-    guard let a = page.annotations.last(where: { $0.userName == AnalystMark.signature && $0.bounds.insetBy(dx: -slop, dy: -slop).contains(pp) }) else { return nil }
+    guard let a = page.annotations.last(where: {
+      (fields ? PDFOps.isFormField($0) : $0.userName == AnalystMark.signature)
+        && $0.bounds.insetBy(dx: -slop, dy: -slop).contains(pp)
+    }) else { return nil }
     return (a, page, pp)
   }
 
   override func mouseDown(with event: NSEvent) {
     if let (a, _, pp) = signature(at: event) {
+      if event.clickCount == 2, PDFOps.isFormField(a) {
+        selectedSignature = a
+        onRenameField?(a)
+        return
+      }
       selectedSignature = a
       dragging = a
       dragStart = pp
@@ -112,6 +139,7 @@ final class AnalystPDFView: PDFView {
       return
     }
     selectedSignature = nil
+    if isEditingFields() { return }   // don't start typing into fields while laying them out
     super.mouseDown(with: event)
   }
 
@@ -120,7 +148,10 @@ final class AnalystPDFView: PDFView {
     let pp = convert(convert(event.locationInWindow, from: nil), to: page)
     let dx = pp.x - dragStart.x, dy = pp.y - dragStart.y
     let b = dragStartBounds
-    if resizing {
+    if resizing && PDFOps.isFormField(a) {
+      let w = max(8, b.width + dx), h = max(8, b.height - dy)
+      a.bounds = CGRect(x: b.minX, y: b.maxY - h, width: w, height: h)
+    } else if resizing {
       let aspect = b.height / max(b.width, 1)
       let w = max(30, b.width + dx)
       a.bounds = CGRect(x: b.minX, y: b.maxY - w * aspect, width: w, height: w * aspect)
@@ -128,6 +159,7 @@ final class AnalystPDFView: PDFView {
       a.bounds = b.offsetBy(dx: dx, dy: dy)
     }
     setNeedsDisplay(bounds)
+    onDragMove?()
   }
 
   override func mouseUp(with event: NSEvent) {
@@ -163,10 +195,14 @@ final class PDFTabController: NSViewController {
   var tabTitle: String { sourceURL?.lastPathComponent ?? displayName.map { "\($0).pdf" } ?? "Untitled" }
   let pdfView = AnalystPDFView()
   private let overlay = DrawingOverlayView()
+  private let fieldOutlines = FieldOutlineView()
   var tool: AnnotationTool = .select {
     didSet {
       overlay.tool = tool
       refreshToolButtons()
+      // Field outlines show only while editing fields.
+      fieldOutlines.isHidden = tool != .editFields
+      fieldOutlines.needsDisplay = true
     }
   }
   var drawColor: NSColor = .systemYellow {
@@ -215,7 +251,21 @@ final class PDFTabController: NSViewController {
     pdfView.maxScaleFactor = 6.0
     pdfView.onMouseUp = { [weak self] in self?.applyMarkupToSelectionIfNeeded() }
     pdfView.canEditSignatures = { [weak self] in self?.tool == .select }
+    pdfView.isEditingFields = { [weak self] in self?.tool == .editFields }
+    pdfView.onRenameField = { [weak self] field in self?.renameField(field) }
     container.addSubview(pdfView)
+
+    fieldOutlines.translatesAutoresizingMaskIntoConstraints = false
+    fieldOutlines.pdfView = pdfView
+    fieldOutlines.isHidden = true
+    container.addSubview(fieldOutlines)
+    pdfView.onSelectionChange = { [weak self] in self?.fieldOutlines.needsDisplay = true }
+    pdfView.onDragMove = { [weak self] in self?.fieldOutlines.needsDisplay = true }
+    for name in [Notification.Name.PDFViewScaleChanged, .PDFViewPageChanged, .PDFViewVisiblePagesChanged] {
+      NotificationCenter.default.addObserver(forName: name, object: pdfView, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.fieldOutlines.needsDisplay = true }
+      }
+    }
 
     overlay.translatesAutoresizingMaskIntoConstraints = false
     overlay.tab = self
@@ -241,6 +291,10 @@ final class PDFTabController: NSViewController {
       pdfView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
       pdfView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
 
+      fieldOutlines.leadingAnchor.constraint(equalTo: pdfView.leadingAnchor),
+      fieldOutlines.trailingAnchor.constraint(equalTo: pdfView.trailingAnchor),
+      fieldOutlines.topAnchor.constraint(equalTo: pdfView.topAnchor),
+      fieldOutlines.bottomAnchor.constraint(equalTo: pdfView.bottomAnchor),
       overlay.leadingAnchor.constraint(equalTo: pdfView.leadingAnchor),
       overlay.trailingAnchor.constraint(equalTo: pdfView.trailingAnchor),
       overlay.topAnchor.constraint(equalTo: pdfView.topAnchor),
@@ -292,6 +346,7 @@ final class PDFTabController: NSViewController {
       [.ink, .rect, .ellipse, .line],
       [.measure, .redact],
       [.signature],
+      [.textField, .checkbox, .editFields],
     ]
     for (gi, group) in groups.enumerated() {
       if gi > 0 {
@@ -469,6 +524,57 @@ final class PDFTabController: NSViewController {
     flash("Signature placed. Drag to move, drag its corner to resize, Delete to remove.")
   }
 
+  // MARK: - creating forms
+
+  /// Create Form: finds blank lines, boxes and checkbox squares and turns them into fields,
+  /// then switches to Edit Fields so they can be adjusted.
+  func createForm() {
+    let added = PDFOps.addDetectedFormFields(to: document)
+    activateTool(.editFields)
+    pdfView.layoutDocumentView()
+    pdfView.documentView?.needsDisplay = true
+    fieldOutlines.needsDisplay = true
+    if added > 0 {
+      flash("Added \(added) field\(added == 1 ? "" : "s"). Drag to move, drag a corner to resize, double-click to rename, Delete to remove.")
+    } else {
+      flash("No blank lines or boxes found. Use Text Field or Checkbox to add fields by hand.")
+    }
+  }
+
+  /// Adds a field the user placed, asking for its name, then selects Edit Fields.
+  func addFormField(_ kind: FormFieldKind, in rect: CGRect, on page: PDFPage) {
+    let pb = page.bounds(for: .cropBox)
+    var r = rect
+    r.origin.x = min(max(r.minX, pb.minX), pb.maxX - r.width)
+    r.origin.y = min(max(r.minY, pb.minY), pb.maxY - r.height)
+    let suggested = PDFOps.uniqueFieldName(kind == .checkbox ? "Checkbox" : "Field", in: document)
+    promptForText(title: kind == .checkbox ? "Add Checkbox" : "Add Text Field",
+                  message: "Name the field. Other apps show this name when the form is filled in.",
+                  confirm: "Add Field", initial: suggested) { [weak self] text in
+      guard let self else { return }
+      let name = PDFOps.uniqueFieldName(text, in: self.document)
+      let field = PDFOps.makeFormField(kind, name: name, rect: r)
+      page.addAnnotation(field)
+      self.tool = .editFields
+      self.updateOverlayVisibility()
+      self.onChromeChange?()
+      self.pdfView.layoutDocumentView()
+      self.pdfView.documentView?.needsDisplay = true
+      self.fieldOutlines.needsDisplay = true
+    }
+  }
+
+  func renameField(_ field: PDFAnnotation) {
+    promptForText(title: "Rename Field", message: "Field names must be unique in the document.",
+                  confirm: "Rename", initial: field.fieldName ?? "") { [weak self] text in
+      guard let self else { return }
+      field.fieldName = PDFOps.uniqueFieldName(text, in: self.document, excluding: field)
+      self.pdfView.documentView?.needsDisplay = true
+      self.fieldOutlines.needsDisplay = true
+      self.pdfView.setNeedsDisplay(self.pdfView.bounds)
+    }
+  }
+
   func toggleAnnotationToolbar() {
     let hide = !annotationBar.isHidden
     annotationBar.isHidden = hide
@@ -539,7 +645,7 @@ final class PDFTabController: NSViewController {
   private func write(to url: URL) {
     // Preserve annotations as editable annotations on every save; flattening is
     // only appropriate for form widgets and is intentionally left off here.
-    if document.write(to: url) {
+    if PDFOps.writeDocument(document, to: url) {
       sourceURL = url
       (NSApp.delegate as? AppDelegate)?.addRecent(url)
       onChromeChange?()
@@ -799,7 +905,7 @@ final class PDFTabController: NSViewController {
     NSAccessibility.post(element: label, notification: .announcementRequested,
                          userInfo: [.announcement: message,
                                     .priority: NSAccessibilityPriorityLevel.medium.rawValue])
-    perform(#selector(fadeHUD), with: nil, afterDelay: 1.2)
+    perform(#selector(fadeHUD), with: nil, afterDelay: max(1.2, Double(message.count) / 18))
   }
 
   @objc private func fadeHUD() {
@@ -903,6 +1009,23 @@ final class PDFTabController: NSViewController {
     case .editText:
       guard let s = start else { return }
       editText(from: s, to: end ?? s, on: page)
+    case .textField, .checkbox:
+      guard let s = start else { return }
+      let e = end ?? s
+      let dragged = hypot(e.x - s.x, e.y - s.y) >= 6
+      let kind: FormFieldKind
+      var r: CGRect
+      if tool == .checkbox {
+        kind = .checkbox
+        let side = dragged ? max(8, min(abs(e.x - s.x), abs(e.y - s.y))) : 12
+        r = CGRect(x: s.x - (dragged ? 0 : side / 2), y: s.y - (dragged ? 0 : side / 2), width: side, height: side)
+        if dragged { r.origin = CGPoint(x: min(s.x, e.x), y: min(s.y, e.y)) }
+      } else {
+        r = dragged ? CGRect(x: min(s.x, e.x), y: min(s.y, e.y), width: max(20, abs(e.x - s.x)), height: max(10, abs(e.y - s.y)))
+                    : CGRect(x: s.x, y: s.y - 10, width: 180, height: 20)
+        kind = r.height > 40 ? .multilineText : .text
+      }
+      addFormField(kind, in: r, on: page)
     case .insertText:
       guard let s = start else { return }
       promptForText(title: "Insert Text", message: "Marks an insertion here in red, with a caret.",
@@ -1128,6 +1251,14 @@ final class DrawingOverlayView: NSView {
       PDFTabController.markRed.setStroke()
       p.lineWidth = 1.5
       p.appendRect(box)
+    case .textField, .checkbox:
+      guard box.width > 3 || box.height > 3 else { return }
+      NSColor.controlAccentColor.withAlphaComponent(0.12).setFill()
+      NSBezierPath(rect: box).fill()
+      NSColor.controlAccentColor.setStroke()
+      p.lineWidth = 1
+      p.setLineDash([4, 3], count: 2, phase: 0)
+      p.appendRect(box)
     case .editText:
       guard box.width > 3 || box.height > 3 else { return }
       NSColor.controlAccentColor.setStroke()
@@ -1178,4 +1309,58 @@ final class DrawingOverlayView: NSView {
   // Let scrolling and pinch-zoom reach the PDF while a drawing tool is active.
   override func scrollWheel(with event: NSEvent) { tab?.pdfView.scrollWheel(with: event) }
   override func magnify(with event: NSEvent) { tab?.pdfView.magnify(with: event) }
+}
+
+/// Outlines form fields (with their names) while Edit Fields is active. Draws over the
+/// PDF view and lets every click through.
+@MainActor
+final class FieldOutlineView: NSView {
+  weak var pdfView: AnalystPDFView?
+  private var observing = false
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    guard !observing, let clip = pdfView?.documentView?.enclosingScrollView?.contentView else { return }
+    observing = true
+    clip.postsBoundsChangedNotifications = true
+    NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: clip, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.needsDisplay = true }
+    }
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard let pdfView, let doc = pdfView.document else { return }
+    if !observing { viewDidMoveToWindow() }
+    let accent = NSColor.controlAccentColor
+    let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10, weight: .semibold),
+                                                .foregroundColor: NSColor.white]
+    for page in pdfView.visiblePages where doc.index(for: page) != NSNotFound {
+      for f in page.annotations where PDFOps.isFormField(f) {
+        let r = convert(pdfView.convert(f.bounds, from: page), from: pdfView)
+        guard r.intersects(bounds) else { continue }
+        let chosen = f === pdfView.selectedSignature
+        let path = NSBezierPath(rect: r.insetBy(dx: -1, dy: -1))
+        path.lineWidth = chosen ? 2 : 1
+        if !chosen { path.setLineDash([4, 3], count: 2, phase: 0) }
+        accent.setStroke()
+        path.stroke()
+        if chosen {
+          accent.setFill()
+          NSBezierPath(rect: NSRect(x: r.maxX - 4, y: r.minY - 4, width: 8, height: 8)).fill()
+        }
+        // Name tag above the field.
+        let name = (f.fieldName ?? "") as NSString
+        let size = name.size(withAttributes: attrs)
+        let tag = NSRect(x: r.minX - 1, y: r.maxY + 1, width: size.width + 8, height: size.height + 2)
+        accent.withAlphaComponent(chosen ? 1 : 0.8).setFill()
+        NSBezierPath(roundedRect: tag, xRadius: 3, yRadius: 3).fill()
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: tag).addClip()
+        name.draw(at: NSPoint(x: tag.minX + 4, y: tag.minY + 1), withAttributes: attrs)
+        NSGraphicsContext.restoreGraphicsState()
+      }
+    }
+  }
 }
