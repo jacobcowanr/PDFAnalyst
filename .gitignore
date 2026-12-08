@@ -1,0 +1,9 @@
+.build/
+.mcache/
+.clangcache/
+.swiftpm-cache/
+.swiftpm/
+build/
+*.app
+.DS_Store
+Sources.backup*/
